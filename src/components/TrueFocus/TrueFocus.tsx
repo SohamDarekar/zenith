@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 interface TrueFocusProps {
     sentence?: string;
-    manualMode?: boolean;
     blurAmount?: number;
     borderColor?: string;
     glowColor?: string;
     animationDuration?: number;
-    pauseBetweenAnimations?: number;
+    textSize?: string;
+    compact?: boolean;
+    textColor?: string;
 }
 
 interface FocusRect {
@@ -20,89 +21,69 @@ interface FocusRect {
 
 const TrueFocus: React.FC<TrueFocusProps> = ({
     sentence = "Zenith: The Art of Focused Work",
-    manualMode = false,
-    blurAmount = 5,
-    borderColor = "green",
-    glowColor = "rgba(0, 255, 0, 0.6)",
-    animationDuration = 0.5,
-    pauseBetweenAnimations = 1,
+    blurAmount = 9,
+    borderColor = "#a855f7", // Purple color
+    glowColor = "rgba(168, 85, 247, 0.6)", // Purple glow
+    animationDuration = 0.3,
+    textSize = "text-[3rem]",
+    compact = false,
+    textColor,
 }) => {
     const words = sentence.split(" ");
-    const wordGroups = ["Zenith:", "The Art of Focused Work"];
-    const [currentIndex, setCurrentIndex] = useState<number>(0);
-    const [lastActiveIndex, setLastActiveIndex] = useState<number | null>(null);
+    const [isHovering, setIsHovering] = useState<boolean>(false);
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const groupRefs = useRef<(HTMLSpanElement | null)[]>([]);
+    const focusedWordRef = useRef<HTMLSpanElement | null>(null);
     const [focusRect, setFocusRect] = useState<FocusRect>({ x: 0, y: 0, width: 0, height: 0 });
 
-    useEffect(() => {
-        if (!manualMode) {
-            const interval = setInterval(() => {
-                setCurrentIndex((prev) => (prev + 1) % wordGroups.length);
-            }, (animationDuration + pauseBetweenAnimations) * 1000);
-
-            return () => clearInterval(interval);
-        }
-    }, [manualMode, animationDuration, pauseBetweenAnimations, wordGroups.length]);
-
-    useEffect(() => {
-        if (currentIndex === null || currentIndex === -1) return;
-        if (!groupRefs.current[currentIndex] || !containerRef.current) return;
+    const updateFocusRect = () => {
+        if (!focusedWordRef.current || !containerRef.current) return;
 
         const parentRect = containerRef.current.getBoundingClientRect();
-        const activeRect = groupRefs.current[currentIndex]!.getBoundingClientRect();
+        const wordRect = focusedWordRef.current.getBoundingClientRect();
 
         setFocusRect({
-            x: activeRect.left - parentRect.left,
-            y: activeRect.top - parentRect.top,
-            width: activeRect.width,
-            height: activeRect.height,
+            x: wordRect.left - parentRect.left,
+            y: wordRect.top - parentRect.top,
+            width: wordRect.width,
+            height: wordRect.height,
         });
-    }, [currentIndex, wordGroups.length]);
+    };
 
-    const handleMouseEnter = (index: number) => {
-        if (manualMode) {
-            setLastActiveIndex(index);
-            setCurrentIndex(index);
-        }
+    const handleMouseEnter = () => {
+        setIsHovering(true);
+        updateFocusRect();
     };
 
     const handleMouseLeave = () => {
-        if (manualMode) {
-            setCurrentIndex(lastActiveIndex!);
-        }
+        setIsHovering(false);
     };
 
     return (
         <div
-            className="relative flex gap-4 justify-center items-center flex-wrap"
+            className={`relative flex ${compact ? 'gap-2' : 'gap-4'} justify-center items-center ${compact ? '' : 'flex-wrap'}`}
             ref={containerRef}
         >
-            {wordGroups.map((group, index) => {
-                const isActive = index === currentIndex;
+            {words.map((word, index) => {
+                const isFocusedWord = word === "Focused";
                 return (
                     <span
                         key={index}
-                        ref={(el) => { groupRefs.current[index] = el; }}
-                        className="relative text-[3rem] font-black cursor-pointer text-gray-900 dark:text-white"
+                        ref={isFocusedWord ? focusedWordRef : null}
+                        className={`relative ${textSize} font-black ${textColor || 'text-gray-900 dark:text-white'} ${compact ? 'whitespace-nowrap' : ''}`}
                         style={{
-                            filter: manualMode
-                                ? isActive
-                                    ? `blur(0px)`
-                                    : `blur(${blurAmount}px)`
-                                : isActive
-                                    ? `blur(0px)`
-                                    : `blur(${blurAmount}px)`,
+                            filter: isFocusedWord && !isHovering ? `blur(${blurAmount}px)` : 'blur(0px)',
                             transition: `filter ${animationDuration}s ease`,
+                            cursor: isFocusedWord ? 'pointer' : 'default',
                         } as React.CSSProperties}
-                        onMouseEnter={() => handleMouseEnter(index)}
-                        onMouseLeave={handleMouseLeave}
+                        onMouseEnter={isFocusedWord ? handleMouseEnter : undefined}
+                        onMouseLeave={isFocusedWord ? handleMouseLeave : undefined}
                     >
-                        {group}
+                        {word}
                     </span>
                 );
             })}
 
+            {/* Animated purple borders that only show on hover */}
             <motion.div
                 className="absolute top-0 left-0 pointer-events-none box-border border-0"
                 animate={{
@@ -110,7 +91,7 @@ const TrueFocus: React.FC<TrueFocusProps> = ({
                     y: focusRect.y,
                     width: focusRect.width,
                     height: focusRect.height,
-                    opacity: currentIndex >= 0 ? 1 : 0,
+                    opacity: isHovering ? 1 : 0,
                 }}
                 transition={{
                     duration: animationDuration,
